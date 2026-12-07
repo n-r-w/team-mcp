@@ -45,6 +45,11 @@ type envConfig struct {
 
 // Load parses environment variables once and validates lifecycle/config invariants.
 func Load() (*Config, error) {
+	return load(os.UserCacheDir)
+}
+
+// load parses environment variables once and resolves the default message directory via userCacheDir.
+func load(userCacheDir func() (string, error)) (*Config, error) {
 	var parsed envConfig
 	if err := env.Parse(&parsed); err != nil {
 		return nil, fmt.Errorf("parse env config: %w", err)
@@ -52,7 +57,12 @@ func Load() (*Config, error) {
 
 	messageDir := parsed.MessageDir
 	if messageDir == "" {
-		messageDir = filepath.Join(os.TempDir(), messageDirectoryName)
+		cacheDir, err := userCacheDir()
+		if err != nil {
+			return nil, fmt.Errorf("resolve user cache dir: %w", err)
+		}
+
+		messageDir = filepath.Join(cacheDir, messageDirectoryName)
 	}
 
 	cfg := &Config{
