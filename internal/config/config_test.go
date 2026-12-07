@@ -1,6 +1,9 @@
 package config
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -41,6 +44,58 @@ func TestLoadReadsMCPMetadataOverrides(t *testing.T) {
 	require.Equal(t, "message get override", cfg.ToolMessageGetDesc)
 	require.Equal(t, "save message to file override", cfg.ToolSaveMessageToFileDesc)
 	require.Equal(t, "system prompt override", cfg.SystemPrompt)
+}
+
+// TestLoadUsesUserCacheDirByDefault verifies empty TEAM_MCP_MESSAGE_DIR resolves under os.UserCacheDir even when TMPDIR is overridden.
+func TestLoadUsesUserCacheDirByDefault(t *testing.T) {
+	// Arrange.
+	cacheDir, err := os.UserCacheDir()
+	require.NoError(t, err)
+
+	isolatedTempDir := t.TempDir()
+	t.Setenv("TMPDIR", isolatedTempDir)
+	t.Setenv("TEAM_MCP_MESSAGE_DIR", "")
+
+	// Act.
+	cfg, err := Load()
+
+	// Assert.
+	require.NoError(t, err)
+	require.Equal(t, filepath.Join(cacheDir, messageDirectoryName), cfg.MessageDir)
+}
+
+// TestLoadUsesExplicitMessageDirOverride verifies explicit TEAM_MCP_MESSAGE_DIR overrides the default without resolving user cache dir.
+func TestLoadUsesExplicitMessageDirOverride(t *testing.T) {
+	// Arrange.
+	explicitDir := filepath.Join(t.TempDir(), "custom-messages")
+	t.Setenv("TEAM_MCP_MESSAGE_DIR", explicitDir)
+	unexpectedCacheDir := func() (string, error) {
+		return "", errors.New("userCacheDir must not be called")
+	}
+
+	// Act.
+	cfg, err := load(unexpectedCacheDir)
+
+	// Assert.
+	require.NoError(t, err)
+	require.Equal(t, explicitDir, cfg.MessageDir)
+}
+
+// TestLoadReturnsErrorWhenUserCacheDirFails verifies Load returns a wrapped error instead of falling back to os.TempDir.
+func TestLoadReturnsErrorWhenUserCacheDirFails(t *testing.T) {
+	// Arrange.
+	t.Setenv("TEAM_MCP_MESSAGE_DIR", "")
+	expectedErr := errors.New("cache dir unavailable")
+	failingCacheDir := func() (string, error) {
+		return "", expectedErr
+	}
+
+	// Act.
+	cfg, err := load(failingCacheDir)
+
+	// Assert.
+	require.ErrorIs(t, err, expectedErr)
+	require.Nil(t, cfg)
 }
 
 // TestValidateAcceptsConsistentConfig verifies a fully valid config passes startup validation.

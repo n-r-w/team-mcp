@@ -56,9 +56,9 @@ task build
 
 ## Environment variables
 
-- `TEAM_MCP_MESSAGE_DIR` (optional, default: `<os-temp-dir>/team-mcp/messages`)
+- `TEAM_MCP_MESSAGE_DIR` (optional, default: `<os-user-cache-dir>/team-mcp/messages`)
   * Absolute directory path where authoritative desk, topic, message, and payload state is stored.
-  * If empty, the server uses the OS temp directory.
+  * If empty, the server uses the OS user cache directory (`~/.cache/team-mcp/messages` on Linux, `~/Library/Caches/team-mcp/messages` on macOS, `%LocalAppData%\team-mcp\messages` on Windows).
 
 - `TEAM_MCP_SESSION_TTL` (optional, default: `168h` - 7 days)
   * TTL for desk sessions.
